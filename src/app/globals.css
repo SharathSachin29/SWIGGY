@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-plus-jakarta: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-fraunces: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-jetbrains-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #faf8f4;
+    color: #1a1816;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #faf8f4;
+    color: #1a1816;
+    overflow-x: hidden;
+  }
+
+  * {
+    border-color: #e6dfd3;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

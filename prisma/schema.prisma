@@ -1,0 +1,425 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String              @id @default(cuid())
+  email         String              @unique
+  name          String
+  role          String              @default("STUDENT") // STUDENT | RESTAURANT | OPERATIONS
+  isDemo        Boolean             @default(true)
+  createdAt     DateTime            @default(now())
+  profile       StudentProfile?
+  restaurants   Restaurant[]
+  dishRequests  DishRequest[]
+  confirmations OrderConfirmation[]
+  feedbacks     CustomerFeedback[]
+  searchLogs    UnmetSearchLog[]
+}
+
+model Campus {
+  id                     String                  @id @default(cuid())
+  slug                   String                  @unique
+  name                   String
+  city                   String
+  state                  String
+  neighborhood           String
+  latitude               Float
+  longitude              Float
+  searchRadiusKm         Float                   @default(4.0)
+  addressLabel           String
+  simulatedStudentCount  Int                     @default(850)
+  isDemo                 Boolean                 @default(true)
+  profiles               StudentProfile[]
+  restaurants            Restaurant[]
+  availabilityChecks     MenuAvailabilityCheck[]
+  dishRequests           DishRequest[]
+  campaigns              DemandCampaign[]
+  menuRecommendations    MenuRecommendation[]
+  mcpRecords             McpExecutionRecord[]
+  searchLogs             UnmetSearchLog[]
+}
+
+model RegionalCuisine {
+  id          String @id @default(cuid())
+  slug        String @unique
+  name        String
+  state       String
+  region      String
+  description String
+  dishes      Dish[]
+}
+
+model Dish {
+  id                  String                  @id @default(cuid())
+  slug                String                  @unique
+  canonicalName       String
+  cuisineId           String
+  cuisine             RegionalCuisine         @relation(fields: [cuisineId], references: [id], onDelete: Cascade)
+  description         String
+  dietaryType         String                  // VEG | NON_VEG | EGGETARIAN
+  typicalIngredients  String                  // JSON array string
+  allergens           String                  // JSON array string
+  originStates        String                  // JSON array string
+  originCities        String                  // JSON array string
+  imageUrl            String
+  estimatedPriceMin   Int
+  estimatedPriceMax   Int
+  isFeatured          Boolean                 @default(false)
+  prepComplexity      String                  @default("MEDIUM") // LOW | MEDIUM | HIGH
+  aliases             DishAlias[]
+  preferences         FoodPreference[]
+  availabilityChecks  MenuAvailabilityCheck[]
+  dishRequests        DishRequest[]
+  campaigns           DemandCampaign[]
+  menuRecommendations MenuRecommendation[]
+  mcpRecords          McpExecutionRecord[]
+  searchLogs          UnmetSearchLog[]
+}
+
+model DishAlias {
+  id              String @id @default(cuid())
+  dishId          String
+  dish            Dish   @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  alias           String
+  normalizedAlias String
+
+  @@unique([dishId, normalizedAlias])
+  @@index([normalizedAlias])
+}
+
+model StudentProfile {
+  id                   String           @id @default(cuid())
+  userId               String           @unique
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campusId             String
+  campus               Campus           @relation(fields: [campusId], references: [id])
+  hometownCity         String
+  homeState            String
+  dietaryType          String           @default("NON_VEG") // VEG | NON_VEG | EGGETARIAN
+  allergies            String           @default("[]") // JSON array string
+  budgetPerMeal        Int              @default(150)
+  preferredDays        String           @default("[\"Sunday\"]") // JSON array
+  preferredMealWindow  String           @default("Lunch (12:30 PM - 2:30 PM)")
+  deliveryLocation     String           @default("Hostel Block A Gate")
+  preferredCuisines    String           @default("[]") // JSON array of cuisine slugs
+  onboardingCompleted  Boolean          @default(false)
+  updatedAt            DateTime         @updatedAt
+  preferences          FoodPreference[]
+}
+
+model FoodPreference {
+  id               String         @id @default(cuid())
+  studentProfileId String
+  studentProfile   StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  dishId           String
+  dish             Dish           @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  preferenceType   String         @default("FAVOURITE") // FAVOURITE | CURIOUS | AVOID
+  source           String         @default("EXPLICIT")  // EXPLICIT | SUGGESTED
+  createdAt        DateTime       @default(now())
+
+  @@unique([studentProfileId, dishId])
+}
+
+model Restaurant {
+  id                     String                  @id @default(cuid())
+  ownerUserId            String?
+  owner                  User?                   @relation(fields: [ownerUserId], references: [id])
+  slug                   String                  @unique
+  name                   String
+  campusId               String
+  campus                 Campus                  @relation(fields: [campusId], references: [id])
+  cuisineSpecialties     String                  // JSON array
+  neighborhood           String
+  latitude               Float
+  longitude              Float
+  rating                 Float                   @default(4.3)
+  avgDeliveryMinutes     Int                     @default(32)
+  costForTwo             Int                     @default(350)
+  kitchenCapacityPerBatch Int                    @default(40)
+  vegOnly                Boolean                 @default(false)
+  isPartner              Boolean                 @default(true)
+  isDemo                 Boolean                 @default(true)
+  externalSwiggyId       String?
+  menuItems              RestaurantMenuItem[]
+  availabilityMatches    MenuAvailabilityCheck[]
+  quotations             RestaurantQuotation[]
+  batches                ProductionBatch[]
+  menuRecommendations    MenuRecommendation[]
+}
+
+model RestaurantMenuItem {
+  id                    String     @id @default(cuid())
+  restaurantId          String
+  restaurant            Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  dishName              String
+  normalizedName        String
+  price                 Int
+  inStock               Boolean    @default(true)
+  dietaryType           String     @default("NON_VEG")
+  category              String     @default("Mains")
+  description           String     @default("")
+  isSimulatedSwiggyData Boolean    @default(true)
+
+  @@index([normalizedName])
+}
+
+model MenuAvailabilityCheck {
+  id                  String      @id @default(cuid())
+  dishId              String
+  dish                Dish        @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  campusId            String
+  campus              Campus      @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  searchQuery         String
+  status              String      // AVAILABLE | UNAVAILABLE | UNCERTAIN
+  matchedRestaurantId String?
+  matchedRestaurant   Restaurant? @relation(fields: [matchedRestaurantId], references: [id])
+  matchedItemName     String?
+  matchedPrice        Int?
+  confidenceScore     Float       @default(0)
+  evidenceJson        String      @default("{}")
+  searchScopeLabel    String
+  sourceMode          String      @default("SIMULATION") // LIVE_MCP | SIMULATION
+  checkedAt           DateTime    @default(now())
+
+  @@index([dishId, campusId])
+}
+
+model DemandCampaign {
+  id                     String                @id @default(cuid())
+  slug                   String                @unique
+  dishId                 String
+  dish                   Dish                  @relation(fields: [dishId], references: [id])
+  campusId               String
+  campus                 Campus                @relation(fields: [campusId], references: [id])
+  title                  String
+  status                 String                @default("REQUESTED")
+  targetWindowDate       String                // ISO date YYYY-MM-DD
+  targetWindowLabel      String                // e.g. "Sunday Lunch · 12:30–2:00 PM"
+  minCompatibleBudget    Int
+  maxCompatibleBudget    Int
+  dietaryRequirement     String                @default("NON_VEG") // VEG | NON_VEG | ANY
+  predictedInterestCount Int                   @default(0)
+  explicitRequestCount   Int                   @default(0)
+  confirmedOrderCount    Int                   @default(0)
+  isSimulated            Boolean               @default(true)
+  failureReason          String?
+  failureExplanation     String?
+  scenarioTag            String                @default("STANDARD") // HERO | INSUFFICIENT_DEMO | HISTORICAL | STANDARD
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  requests               DishRequest[]
+  quotations             RestaurantQuotation[]
+  confirmations          OrderConfirmation[]
+  batches                ProductionBatch[]
+  feedbacks              CustomerFeedback[]
+
+  @@index([dishId, campusId, status])
+}
+
+model DishRequest {
+  id                 String             @id @default(cuid())
+  campaignId         String
+  campaign           DemandCampaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dishId             String
+  dish               Dish               @relation(fields: [dishId], references: [id])
+  campusId           String
+  campus             Campus             @relation(fields: [campusId], references: [id])
+  quantity           Int                @default(1)
+  maxPrice           Int
+  preferredDate      String
+  preferredWindow    String
+  dietaryRequirement String             @default("NON_VEG")
+  prepNotes          String?
+  status             String             @default("ACTIVE") // ACTIVE | CONFIRMED | CANCELLED | EXPIRED | REFUNDED_SIMULATED
+  isSimulated        Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  confirmation       OrderConfirmation?
+
+  @@index([campaignId, userId])
+}
+
+model RestaurantQuotation {
+  id                  String              @id @default(cuid())
+  campaignId          String
+  campaign            DemandCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  restaurantId        String
+  restaurant          Restaurant          @relation(fields: [restaurantId], references: [id])
+  sellingPrice        Int
+  variableCost        Int
+  setupCost           Int
+  contributionPerMeal Int
+  minOrderQuantity    Int
+  maxBatchCapacity    Int
+  prepTimeMinutes     Int
+  ingredients         String              @default("[]") // JSON array
+  allergenDeclaration String              @default("[]") // JSON array
+  deliveryWindowLabel String
+  deliveryDate        String
+  expiresAt           DateTime
+  status              String              @default("ACTIVE") // ACTIVE | ACCEPTED | REJECTED | EXPIRED | WITHDRAWN
+  rejectionReason     String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  confirmations       OrderConfirmation[]
+  batches             ProductionBatch[]
+
+  @@index([campaignId, status])
+}
+
+model OrderConfirmation {
+  id                      String              @id @default(cuid())
+  campaignId              String
+  campaign                DemandCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  quotationId             String
+  quotation               RestaurantQuotation @relation(fields: [quotationId], references: [id])
+  userId                  String
+  user                    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requestId               String?             @unique
+  request                 DishRequest?        @relation(fields: [requestId], references: [id])
+  quantity                Int                 @default(1)
+  unitPrice               Int
+  totalPrice              Int
+  maxBudgetAtConfirmation Int
+  status                  String              @default("CONFIRMED") // CONFIRMED | CANCELLED | FULFILLED | FAILED_FULFILMENT
+  isSimulated             Boolean             @default(false)
+  isRepeatPurchase        Boolean             @default(false)
+  confirmedAt             DateTime            @default(now())
+  cancelledAt             DateTime?
+  cancelReason            String?
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, status])
+}
+
+model ProductionBatch {
+  id                String              @id @default(cuid())
+  campaignId        String
+  campaign          DemandCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  quotationId       String
+  quotation         RestaurantQuotation @relation(fields: [quotationId], references: [id])
+  restaurantId      String
+  restaurant        Restaurant          @relation(fields: [restaurantId], references: [id])
+  batchNumber       Int                 @default(1)
+  confirmedQuantity Int
+  sellingPrice      Int
+  variableCost      Int
+  setupCost         Int
+  grossFoodSales    Int
+  totalVariableCost Int
+  netBatchProfit    Int
+  status            String              @default("PLANNED") // PLANNED | ACCEPTED | PREPARING | OUT_FOR_DELIVERY | FULFILLED | CANCELLED | FAILED
+  startedAt         DateTime?
+  outForDeliveryAt  DateTime?
+  fulfilledAt       DateTime?
+  isSimulated       Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  events            FulfilmentEvent[]
+  feedbacks         CustomerFeedback[]
+
+  @@index([campaignId, status])
+}
+
+model FulfilmentEvent {
+  id        String          @id @default(cuid())
+  batchId   String
+  batch     ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  status    String
+  note      String
+  actorRole String
+  actorName String
+  createdAt DateTime        @default(now())
+}
+
+model CustomerFeedback {
+  id              String          @id @default(cuid())
+  campaignId      String
+  campaign        DemandCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  batchId         String
+  batch           ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating          Int
+  wouldOrderAgain Boolean
+  comment         String          @default("")
+  pricePerception String          @default("FAIR") // GREAT_VALUE | FAIR | HIGH
+  isSimulated     Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+
+  @@unique([batchId, userId])
+}
+
+model MenuRecommendation {
+  id                    String     @id @default(cuid())
+  dishId                String
+  dish                  Dish       @relation(fields: [dishId], references: [id])
+  restaurantId          String
+  restaurant            Restaurant @relation(fields: [restaurantId], references: [id])
+  campusId              String
+  campus                Campus     @relation(fields: [campusId], references: [id])
+  completedBatches      Int        @default(0)
+  totalConfirmedOrders  Int        @default(0)
+  totalRequests         Int        @default(0)
+  requestConversionRate Float      @default(0)
+  cumulativeProfit      Int        @default(0)
+  avgContributionPerMeal Int       @default(0)
+  avgRating             Float      @default(0)
+  fulfilmentRate        Float      @default(0)
+  repeatPurchaseRate    Float      @default(0)
+  priceAcceptanceRate   Float      @default(0)
+  meetsAllThresholds    Boolean    @default(false)
+  thresholdSnapshotJson String     @default("{}")
+  status                String     @default("NOT_READY") // NOT_READY | PENDING_REVIEW | APPROVED_FOR_PILOT | DECLINED
+  restaurantDecisionNote String?
+  decidedAt             DateTime?
+  isSimulated           Boolean    @default(true)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  @@unique([dishId, restaurantId, campusId])
+}
+
+model McpExecutionRecord {
+  id                  String   @id @default(cuid())
+  toolName            String
+  endpoint            String
+  mode                String   // LIVE_MCP | SIMULATION
+  sanitizedParamsJson String
+  responseStatus      String   // SUCCESS | ERROR | TIMEOUT | FALLBACK_SIMULATION
+  httpStatus          Int?
+  durationMs          Int
+  outcomeSummary      String
+  errorMessage        String?
+  resultCount         Int      @default(0)
+  dishId              String?
+  dish                Dish?    @relation(fields: [dishId], references: [id])
+  campusId            String?
+  campus              Campus?  @relation(fields: [campusId], references: [id])
+  createdAt           DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model UnmetSearchLog {
+  id              String   @id @default(cuid())
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id])
+  campusId        String
+  campus          Campus   @relation(fields: [campusId], references: [id])
+  query           String
+  normalizedQuery String
+  matchedDishId   String?
+  matchedDish     Dish?    @relation(fields: [matchedDishId], references: [id])
+  classification  String   // AVAILABLE | UNAVAILABLE | UNCERTAIN
+  sourceMode      String   @default("SIMULATION")
+  createdAt       DateTime @default(now())
+}
